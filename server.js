@@ -1,25 +1,42 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require("socket.io");
+const fs = require('fs');
+const path = require('path');
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static('public')); // ضع ملف index.html داخل مجلد اسمه public
+app.use(express.static('public'));
+
+// مجلد لحفظ الفيديوهات
+const RECORDINGS_DIR = 'recordings';
+if (!fs.existsSync(RECORDINGS_DIR)) {
+    fs.mkdirSync(RECORDINGS_DIR);
+}
 
 io.on('connection', (socket) => {
     console.log('User connected:', socket.id);
 
-    socket.on('offer', (data) => {
-        // استقبال العرض من الضحية وإرساله لك (أو العكس حسب التصميم)
-        socket.broadcast.emit('offer', { sdp: data.sdp });
+    // استقبال بيانات الفيديو
+    socket.on('video-stream', (data) => {
+        const filePath = path.join(RECORDINGS_DIR, `${Date.now()}.webm`);
+        fs.writeFile(filePath, data, (err) => {
+            if (err) {
+                console.error('Error saving video:', err);
+            } else {
+                console.log(`Video saved: ${filePath}`);
+            }
+        });
     });
 
-    socket.on('answer', (data) => {
-        socket.broadcast.emit('answer', { sdp: data.sdp });
+    socket.on('disconnect', () => {
+        console.log('User disconnected:', socket.id);
     });
 });
 
-server.listen(3000, () => {
-    console.log('Server running on port 3000');
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 });
